@@ -1,0 +1,3 @@
+homeassistant:
+  url: ${HOME_ASSISTANT_URL:http://homeassistant.local:8123}
+  token: ${HOME_ASSISTANT_TOKEN:}
