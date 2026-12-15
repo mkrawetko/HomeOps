@@ -1,5 +1,5 @@
 plugins {
-    id("homeops.base-java-library")
+    id("homeops.base-java")
     id("homeops.java-use-junit5")
     id("org.springframework.boot")
 }

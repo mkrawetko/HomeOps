@@ -1,4 +1,5 @@
 plugins {
+    id("homeops.base-java-library")
     id("homeops.java-use-junit5")
 }
 
