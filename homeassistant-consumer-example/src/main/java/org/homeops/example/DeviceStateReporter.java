@@ -6,7 +6,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
 @Component
-@ConditionalOnProperty(name = "homeassistant.example.report-on-startup", havingValue = "true", matchIfMissing = true)
+@ConditionalOnProperty(name = "homeassistant.example.report-on-startup", havingValue = "true", matchIfMissing = false)
 public class DeviceStateReporter implements CommandLineRunner {
     private final HomeAssistantClient homeAssistant;
 
