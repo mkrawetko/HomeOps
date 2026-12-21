@@ -5,7 +5,7 @@ plugins {
 
 dependencies {
     api(project(":homeassistant-spring-boot"))
-    implementation(platform("org.springframework.boot:spring-boot-dependencies:4.2.0"))
+    implementation(platform("org.springframework.boot:spring-boot-dependencies:4.2.1"))
 
     testImplementation("org.springframework.boot:spring-boot-starter-test")
 }

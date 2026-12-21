@@ -4,8 +4,8 @@ plugins {
 }
 
 dependencies {
-    implementation(platform("org.springframework.boot:spring-boot-dependencies:4.2.0"))
-    annotationProcessor(platform("org.springframework.boot:spring-boot-dependencies:4.2.0"))
+    implementation(platform("org.springframework.boot:spring-boot-dependencies:4.2.1"))
+    annotationProcessor(platform("org.springframework.boot:spring-boot-dependencies:4.2.1"))
     api("org.springframework.boot:spring-boot-autoconfigure")
     api("org.springframework:spring-web")
     implementation("org.springframework.boot:spring-boot-starter-jackson")
