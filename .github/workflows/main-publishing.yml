@@ -1,0 +1,73 @@
+name: Main branch publishing
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    name: Build and publish container image
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build application
+        run: ./gradlew :homeassistant-consumer-example:build
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Create and publish image with Jib
+        env:
+          IMAGE_NAME: ghcr.io/${{ github.repository }}/homeassistant-consumer-example
+        run: >-
+          ./gradlew :homeassistant-consumer-example:jib
+          -Djib.to.image="$IMAGE_NAME"
+          -Djib.to.tags="${GITHUB_SHA},latest"
+
+      - name: Generate image SBOM
+        uses: anchore/sbom-action@v0
+        with:
+          image: ghcr.io/${{ github.repository }}/homeassistant-consumer-example:${{ github.sha }}
+          output-file: sbom.spdx.json
+          format: spdx-json
+
+      - name: Upload SBOM
+        uses: actions/upload-artifact@v4
+        with:
+          name: image-sbom-${{ github.sha }}
+          path: sbom.spdx.json
+
+      - name: Record published image reference
+        env:
+          IMAGE_NAME: ghcr.io/${{ github.repository }}/homeassistant-consumer-example
+        run: |
+          image_ref="$IMAGE_NAME:$GITHUB_SHA"
+          echo "Published image: $image_ref" >> "$GITHUB_STEP_SUMMARY"
+          echo "$image_ref" > published-image.txt
+
+      - name: Upload published image reference
+        uses: actions/upload-artifact@v4
+        with:
+          name: published-image-${{ github.sha }}
+          path: published-image.txt
