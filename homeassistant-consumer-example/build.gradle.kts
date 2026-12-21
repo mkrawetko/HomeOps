@@ -10,7 +10,7 @@ dependencies {
 
 jib {
     from {
-        image = "eclipse-temurin:17.0.21.1_2-jre-jammy"
+        image = "eclipse-temurin:25.0.5.1_2-jre-jammy"
     }
     to {
         image = "mkrawetko/homeassistant-consumer-example"
