@@ -28,9 +28,11 @@ jobs:
         uses: gradle/actions/setup-gradle@v6
 
       - name: Normalize image name
+        id: image
         run: |
           repository_lower=$(printf '%s' "$GITHUB_REPOSITORY" | tr '[:upper:]' '[:lower:]')
-          echo "IMAGE_NAME=ghcr.io/$repository_lower/homeassistant-consumer-example" >> "$GITHUB_ENV"
+          image_name="ghcr.io/$repository_lower/homeassistant-consumer-example"
+          echo "image_name=$image_name" >> "$GITHUB_OUTPUT"
 
       - name: Build application
         run: ./gradlew :homeassistant-consumer-example:build
@@ -51,7 +53,7 @@ jobs:
       - name: Generate image SBOM
         uses: anchore/sbom-action@v0
         with:
-          image: ${{ env.IMAGE_NAME }}:${{ github.sha }}
+          image: ${{ steps.image.outputs.image_name }}:${{ github.sha }}
           output-file: sbom.spdx.json
           format: spdx-json
 
