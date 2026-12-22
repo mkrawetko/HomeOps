@@ -1,7 +1,17 @@
+import org.cyclonedx.gradle.CyclonedxDirectTask
+import org.cyclonedx.model.Component
+
 plugins {
     id("homeops.base-java-application")
     id("homeops.base-spring-boot-service")
     id("com.google.cloud.tools.jib") version "3.5.6"
+}
+
+tasks.named<CyclonedxDirectTask>("cyclonedxDirectBom") {
+    projectType = Component.Type.APPLICATION
+    includeConfigs = listOf("compileClasspath", "runtimeClasspath")
+    failOnUnresolvedDependencies = true
+    jsonOutput.set(layout.buildDirectory.file("reports/sbom/application.cdx.json"))
 }
 
 dependencies {

@@ -52,12 +52,21 @@ jobs:
           if [[ "$GITHUB_EVENT_NAME" == "push" && "$GITHUB_REF" == "refs/heads/main" ]]; then
             repository_lower=$(printf '%s' "$GITHUB_REPOSITORY" | tr '[:upper:]' '[:lower:]')
             image_name="ghcr.io/$repository_lower/homeassistant-consumer-example"
-            ./gradlew check :homeassistant-consumer-example:jibBuildTar \
+            ./gradlew check :homeassistant-consumer-example:cyclonedxDirectBom \
+              :homeassistant-consumer-example:jibBuildTar \
               -Djib.to.image="$image_name" \
               -Djib.to.tags="${GITHUB_SHA},latest"
           else
-            ./gradlew check
+            ./gradlew check :homeassistant-consumer-example:cyclonedxDirectBom
           fi
+
+      - name: Upload application SBOM
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: success()
+        with:
+          name: application-sbom-${{ github.sha }}
+          path: homeassistant-consumer-example/build/reports/sbom/application.cdx.json
+          if-no-files-found: error
 
       - name: Upload container image tarball
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -110,6 +119,7 @@ jobs:
     permissions:
       contents: read
       packages: write
+      id-token: write
     steps:
       - name: Download validated container image
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -162,6 +172,17 @@ jobs:
           image: ${{ steps.publish-image.outputs.image_ref }}
           output-file: sbom.spdx.json
           format: spdx-json
+          upload-artifact: false
+
+      - name: Install Cosign
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          cosign-release: v3.1.7
+
+      - name: Attach container SBOM to image
+        env:
+          IMAGE_REF: ${{ steps.publish-image.outputs.image_ref }}
+        run: cosign attest --yes --type https://spdx.dev/Document --predicate sbom.spdx.json "$IMAGE_REF"
 
       - name: Upload SBOM
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
