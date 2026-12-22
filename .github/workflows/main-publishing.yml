@@ -45,15 +45,28 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Create and publish image with Jib
+        env:
+          IMAGE_NAME: ${{ steps.image.outputs.image_name }}
         run: >-
           ./gradlew :homeassistant-consumer-example:jib
           -Djib.to.image="$IMAGE_NAME"
           -Djib.to.tags="${GITHUB_SHA},latest"
 
+      - name: Record published image reference
+        id: record-image-reference
+        env:
+          IMAGE_NAME: ${{ steps.image.outputs.image_name }}
+        run: |
+          digest=$(cat homeassistant-consumer-example/build/jib-image.digest)
+          image_ref="$IMAGE_NAME@$digest"
+          echo "image_ref=$image_ref" >> "$GITHUB_OUTPUT"
+          echo "Published image: $image_ref" >> "$GITHUB_STEP_SUMMARY"
+          printf '%s\n' "$image_ref" > published-image.txt
+
       - name: Generate image SBOM
         uses: anchore/sbom-action@v0
         with:
-          image: ${{ steps.image.outputs.image_name }}:${{ github.sha }}
+          image: ${{ steps.record-image-reference.outputs.image_ref }}
           output-file: sbom.spdx.json
           format: spdx-json
 
@@ -62,12 +75,6 @@ jobs:
         with:
           name: image-sbom-${{ github.sha }}
           path: sbom.spdx.json
-
-      - name: Record published image reference
-        run: |
-          image_ref="$IMAGE_NAME:$GITHUB_SHA"
-          echo "Published image: $image_ref" >> "$GITHUB_STEP_SUMMARY"
-          echo "$image_ref" > published-image.txt
 
       - name: Upload published image reference
         uses: actions/upload-artifact@v7
