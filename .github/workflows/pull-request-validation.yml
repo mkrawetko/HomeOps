@@ -1,4 +1,4 @@
-name: Pull request validation
+name: CI and publish
 
 on:
   pull_request:
@@ -71,3 +71,79 @@ jobs:
 
       - name: Analyze with CodeQL
         uses: github/codeql-action/analyze@v4
+
+  publish:
+    name: Build and publish container image
+    needs: [build-and-test, static-analysis]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+
+      - name: Set up Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Build application
+        run: ./gradlew :homeassistant-consumer-example:build
+
+      - name: Normalize image name
+        id: image
+        run: |
+          repository_lower=$(printf '%s' "$GITHUB_REPOSITORY" | tr '[:upper:]' '[:lower:]')
+          image_name="ghcr.io/$repository_lower/homeassistant-consumer-example"
+          echo "image_name=$image_name" >> "$GITHUB_OUTPUT"
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Create and publish image with Jib
+        env:
+          IMAGE_NAME: ${{ steps.image.outputs.image_name }}
+        run: >-
+          ./gradlew :homeassistant-consumer-example:jib
+          -Djib.to.image="$IMAGE_NAME"
+          -Djib.to.tags="${GITHUB_SHA},latest"
+
+      - name: Record published image reference
+        id: record-image-reference
+        env:
+          IMAGE_NAME: ${{ steps.image.outputs.image_name }}
+        run: |
+          digest=$(cat homeassistant-consumer-example/build/jib-image.digest)
+          image_ref="$IMAGE_NAME@$digest"
+          echo "image_ref=$image_ref" >> "$GITHUB_OUTPUT"
+          echo "Published image: $image_ref" >> "$GITHUB_STEP_SUMMARY"
+          printf '%s\n' "$image_ref" > published-image.txt
+
+      - name: Generate image SBOM
+        uses: anchore/sbom-action@v0
+        with:
+          image: ${{ steps.record-image-reference.outputs.image_ref }}
+          output-file: sbom.spdx.json
+          format: spdx-json
+
+      - name: Upload SBOM
+        uses: actions/upload-artifact@v7
+        with:
+          name: image-sbom-${{ github.sha }}
+          path: sbom.spdx.json
+
+      - name: Upload published image reference
+        uses: actions/upload-artifact@v7
+        with:
+          name: published-image-${{ github.sha }}
+          path: published-image.txt
