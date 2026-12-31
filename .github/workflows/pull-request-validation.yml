@@ -141,18 +141,6 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Inspect OIDC claims
-        uses: actions/github-script@v8
-        with:
-          script: |
-            const token = await core.getIDToken('sts.amazonaws.com');
-            const payload = JSON.parse(
-              Buffer.from(token.split('.')[1], 'base64url').toString()
-            );
-            
-            core.info(`Audience: ${payload.aud}`);
-            core.info(`Subject: ${payload.sub}`);
-
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
         with:
@@ -181,22 +169,23 @@ jobs:
           ECR_REGISTRY: ${{ steps.ecr.outputs.registry }}
         run: |
           docker load --input image-artifact/jib-image.tar
-          docker push "$IMAGE_NAME:$GITHUB_SHA"
-          docker push "$IMAGE_NAME:latest"
 
+          SOURCE_IMAGE="$IMAGE_NAME:$GITHUB_SHA"
           ECR_IMAGE="$ECR_REGISTRY/homeassistant-consumer-example"
-          docker tag "$IMAGE_NAME:$GITHUB_SHA" "$ECR_IMAGE:$GITHUB_SHA"
-          docker tag "$IMAGE_NAME:$GITHUB_SHA" "$ECR_IMAGE:latest"
+          
+          docker tag "$SOURCE_IMAGE" "$ECR_IMAGE:$GITHUB_SHA"
+          docker tag "$SOURCE_IMAGE" "$ECR_IMAGE:latest"
+          
           docker push "$ECR_IMAGE:$GITHUB_SHA"
           docker push "$ECR_IMAGE:latest"
 
-          digest=$(crane digest "$IMAGE_NAME:$GITHUB_SHA")
+          digest=$(crane digest "$ECR_IMAGE:$GITHUB_SHA")
           if [[ ! "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]; then
             echo "Crane returned an invalid image digest: $digest" >&2
             exit 1
           fi
 
-          image_ref="$IMAGE_NAME@$digest"
+          image_ref="$ECR_IMAGE@$digest"
           echo "image_ref=$image_ref" >> "$GITHUB_OUTPUT"
           echo "Published image: $image_ref" >> "$GITHUB_STEP_SUMMARY"
           printf '%s\n' "$image_ref" > published-image.txt
