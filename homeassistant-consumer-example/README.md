@@ -5,6 +5,12 @@ It injects the starter's `HomeAssistantClient` and prints the current entity sta
 The application configures only the Home Assistant URL and token; the starter owns
 the HTTP client, request factory, timeouts, and authorization header.
 
+The application listens on HTTP port `8080` by default. Its `GET /health` endpoint
+returns `200 OK` with the body `UP`, which can be used as an ECS container or load
+balancer health check. Configure the ECS container port as `8080` and point the
+health check at `/health`. The port can be changed with Spring's `SERVER_PORT`
+environment variable.
+
 Run it from the repository root with:
 
 ```sh

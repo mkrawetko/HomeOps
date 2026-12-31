@@ -16,6 +16,8 @@ tasks.named<CyclonedxDirectTask>("cyclonedxDirectBom") {
 
 dependencies {
     implementation(project(":homeassistant-spring-boot-starter"))
+    implementation("org.springframework.boot:spring-boot-starter-webmvc")
+    testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
 }
 
 jib {

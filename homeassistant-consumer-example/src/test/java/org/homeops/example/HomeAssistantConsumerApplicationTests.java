@@ -1,6 +1,8 @@
 package org.homeops.example;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
@@ -18,11 +20,14 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.web.client.RestClient;
 
 @SpringBootTest(properties = "homeassistant.example.report-on-startup=false")
+@AutoConfigureMockMvc
 class HomeAssistantConsumerApplicationTests {
     private static final String ACCESS_TOKEN = "consumer-test-token";
     private static final WireMockServer wireMockServer = new WireMockServer(wireMockConfig().dynamicPort());
@@ -38,6 +43,9 @@ class HomeAssistantConsumerApplicationTests {
 
     @Autowired
     private RestClient restClient;
+
+    @Autowired
+    private MockMvc mockMvc;
 
     @BeforeAll
     static void startWireMock() {
@@ -80,5 +88,12 @@ class HomeAssistantConsumerApplicationTests {
         assertThat(states.get(0).state()).isEqualTo("on");
         wireMockServer.verify(1, getRequestedFor(urlEqualTo("/api/states"))
                 .withHeader("Authorization", equalTo("Bearer " + ACCESS_TOKEN)));
+    }
+
+    @Test
+    void healthEndpointReportsThatTheApplicationIsRunning() throws Exception {
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/health"))
+                .andExpect(status().isOk())
+                .andExpect(content().string("UP"));
     }
 }
